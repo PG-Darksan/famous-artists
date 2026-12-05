@@ -903,7 +903,7 @@
     container.innerHTML = `
       <div class="quiz-top-bar">
         <span class="quiz-progress">QUESTION ${state.quizIndex + 1} / ${state.quizQuestions.length}</span>
-        <span class="quiz-score">現在のスコア: <strong>${state.quizScore}</strong> 点</span>
+        <span class="quiz-score">現在のスコア: <strong id="quiz-score-val">${state.quizScore}</strong> 点</span>
       </div>
       <div class="quiz-body-grid">
         <div class="quiz-frame">
@@ -933,7 +933,11 @@
         state.quizAnswered = true;
         const picked = q.options[Number(btn.dataset.optIdx)];
         const isCorrect = picked === q.answer;
-        if (isCorrect) state.quizScore += 1;
+        if (isCorrect) {
+          state.quizScore += 1;
+          const scoreValEl = document.getElementById('quiz-score-val');
+          if (scoreValEl) scoreValEl.textContent = String(state.quizScore);
+        }
 
         optsEl.querySelectorAll('.quiz-option-btn').forEach((b, i) => {
           b.disabled = true;
