@@ -553,7 +553,7 @@
       const palette = artist.palette || ['#2c3e50', '#9a3828', '#c8a267', '#1c1917'];
       worksHtml = `
         <div class="cr-notice-box">
-          <strong>著作権保護に関するご案内：</strong>${escapeHtml(artist.copyrightNote || 'この芸術家の作品は著作権保護期間中であるため、本サイトでは作品画像の複製・掲載を行っていません。以下の代表作解説および公式美術館・財団ページから正規に作品をご鑑賞ください。')}
+          <strong>著作権保護に関するご案内：</strong>${escapeHtml(artist.copyrightNote || 'この芸術家の作品は著作権保護期間中のため、作品画像の複製・掲載は行っていない。以下の代表作解説と公式美術館・財団ページから作品を鑑賞できる。')}
         </div>
         <div class="modal-artworks-list">${works
           .map(
@@ -873,16 +873,16 @@
     if (state.quizIndex >= state.quizQuestions.length) {
       const score = state.quizScore;
       let rank = 'はじめての美術旅人';
-      let msg = '展示室を巡って名画の物語や作風を見比べてみると、さらに鑑賞が楽しくなります！';
+      let msg = '展示室を巡って名画の物語や作風を見比べると、鑑賞が深まる';
       if (score >= 9) {
         rank = '国立美術館チーフ・キュレーター';
-        msg = '圧倒的な審美眼です！ルネサンスから浮世絵・印象派・抽象芸術まで完璧に見抜きました。';
+        msg = '優れた審美眼。ルネサンスから浮世絵・印象派・抽象芸術まで見抜いた';
       } else if (score >= 7) {
         rank = '美術史コンシェルジュ';
-        msg = '素晴らしい知識です！時代背景や筆致の違いをよく捉えています。';
+        msg = '豊富な知識。時代背景や筆致の違いをよく捉えている';
       } else if (score >= 4) {
         rank = 'ギャラリー愛好家';
-        msg = '着実に名画の目が養われています。気になる芸術家の展示室もぜひ覗いてみてください。';
+        msg = '名画を見る目が着実に養われている。気になる芸術家の展示室も覗いてみよう';
       }
 
       container.innerHTML = `
