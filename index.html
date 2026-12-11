@@ -6,13 +6,13 @@
   <title>世界の著名芸術家ギャラリー — パブリックドメイン名画で巡る美術史アトラス</title>
   <meta
     name="description"
-    content="ダ・ヴィンチ、フェルメール、モネ、ゴッホ、クリムト、葛飾北斎、伊藤若冲から近現代の巨匠まで、32名の芸術家と69点の代表作を解説。パブリックドメイン名画を高画質で鑑賞でき、時代年表・名画クイズ・著作権ガイドを収録"
+    content="ダ・ヴィンチ、フェルメール、モネ、ゴッホ、クリムト、葛飾北斎、伊藤若冲から近現代の巨匠まで、32名の芸術家・69点の代表作・全109本の鑑賞動画を収録。パブリックドメイン名画を高画質画像と動画で巡るデジタル美術史ギャラリー"
   />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="世界の著名芸術家ギャラリー — パブリックドメイン名画で巡る美術史アトラス" />
   <meta
     property="og:description"
-    content="ダ・ヴィンチ、フェルメール、モネ、ゴッホ、クリムト、葛飾北斎、伊藤若冲から近現代の巨匠まで、32名の芸術家と69点の代表作を解説。パブリックドメイン名画を高画質で鑑賞でき、時代年表・名画クイズ・著作権ガイドを収録"
+    content="ダ・ヴィンチ、フェルメール、モネ、ゴッホ、クリムト、葛飾北斎、伊藤若冲から近現代の巨匠まで、32名の芸術家・69点の代表作・全109本の鑑賞動画を収録。パブリックドメイン名画を高画質画像と動画で巡るデジタル美術史ギャラリー"
   />
   <meta property="og:url" content="https://pg-darksan.github.io/famous-artists/" />
   <meta property="og:site_name" content="世界の著名芸術家ギャラリー" />
@@ -37,7 +37,7 @@
       "name": "世界の著名芸術家ギャラリー",
       "url": "https://pg-darksan.github.io/famous-artists/",
       "inLanguage": "ja",
-      "description": "芸術家32名と代表作69点を解説し、パブリックドメインの名画57点を高画質で鑑賞できる美術史ギャラリー"
+      "description": "芸術家32名・代表作69点・鑑賞動画109本を収録し、パブリックドメインの名画57点を高画質画像と動画で鑑賞できる美術史ギャラリー"
     }
   </script>
 </head>
@@ -57,6 +57,7 @@
 
       <nav class="site-nav" aria-label="メインナビゲーション">
         <a class="nav-link" href="#gallery" id="nav-gallery">芸術家・名画</a>
+        <a class="nav-link" href="#theater" id="nav-theater">鑑賞シアター</a>
         <a class="nav-link" href="#timeline" id="nav-timeline">美術史年表</a>
         <a class="nav-link" href="#quiz" id="nav-quiz">名画クイズ</a>
         <a class="nav-link" href="#copyright-policy" id="nav-policy">著作権ガイド</a>
@@ -121,7 +122,11 @@
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="#gallery" id="hero-cta-gallery">展示室を巡る</a>
-            <a class="btn btn-secondary" href="#quiz" id="hero-cta-quiz">名画鑑賞クイズに挑戦</a>
+            <button type="button" class="btn btn-accent" id="hero-play-overview-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+              総集編動画を再生
+            </button>
+            <a class="btn btn-secondary" href="#theater" id="hero-cta-theater">鑑賞シアター（109本）</a>
           </div>
           <div class="hero-stats" aria-label="コレクション規模">
             <div class="stat-item">
@@ -137,8 +142,8 @@
               <span class="stat-label">画像直接鑑賞 (PD/CC)</span>
             </div>
             <div class="stat-item">
-              <span class="stat-value">10</span>
-              <span class="stat-label">時代・美術様式</span>
+              <span class="stat-value" id="stat-videos-count">109</span>
+              <span class="stat-label">鑑賞動画（全作対応）</span>
             </div>
           </div>
         </div>
@@ -168,6 +173,10 @@
                 <p class="placard-meta" id="hero-showcase-meta">フィンセント・ファン・ゴッホ（1889年）· Public Domain</p>
               </div>
               <div class="placard-controls">
+                <button type="button" class="video-mini-btn" id="hero-showcase-video-btn" aria-label="展示中の名画の鑑賞動画を再生">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                  動画
+                </button>
                 <button type="button" class="icon-btn" id="hero-prev-btn" aria-label="前の厳選名画">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
                 </button>
@@ -262,16 +271,133 @@
     </section>
 
     <!-- ===================================================================
+         Museum Video Theater (109 Curated Art History Films)
+         =================================================================== -->
+    <section class="section-block is-tinted" id="theater" aria-labelledby="theater-heading">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <p class="section-kicker">Museum Video Theater · 109 Films</p>
+            <h2 class="section-title" id="theater-heading">名画・芸術家 鑑賞シアター（全109本）</h2>
+            <p class="section-desc">
+              総集編1本・美術史7時代ガイド・全32名の芸術家特集・全69作品のクローズアップ／色彩解説動画を収録。すべての動画末尾に HisatorNotebook のご案内を掲載
+            </p>
+          </div>
+          <div class="theater-header-tools">
+            <label class="theater-autoplay-toggle">
+              <input type="checkbox" id="theater-autoplay-next" />
+              <span>連続再生</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="theater-stage-grid">
+          <div class="theater-player-card">
+            <div class="theater-video-frame">
+              <video
+                id="theater-video"
+                class="theater-video-el"
+                controls
+                playsinline
+                preload="metadata"
+                poster="./assets/video-posters/overview-atlas.webp"
+              >
+                <source id="theater-video-src" src="./assets/videos/overview-atlas.mp4" type="video/mp4" />
+                お使いのブラウザは動画再生に対応していません。
+              </video>
+            </div>
+
+            <div class="theater-now-playing">
+              <div class="theater-now-meta">
+                <div class="theater-now-badges">
+                  <span class="theater-cat-pill" id="theater-now-category">グランドダイジェスト</span>
+                  <span class="theater-dur-pill" id="theater-now-duration">0:23</span>
+                </div>
+                <h3 class="theater-now-title" id="theater-now-title">世界の著名芸術家ギャラリー 総集編</h3>
+                <p class="theater-now-sub" id="theater-now-sub">32名の巨匠と69点の代表作で巡る600年の美術史</p>
+              </div>
+              <div class="theater-now-controls">
+                <button type="button" class="btn btn-secondary theater-nav-btn" id="theater-prev-btn">← 前の動画</button>
+                <button type="button" class="btn btn-secondary theater-nav-btn" id="theater-next-btn">次の動画 →</button>
+                <button type="button" class="btn btn-primary theater-nav-btn" id="theater-open-artist-btn" hidden>展示室を開く</button>
+              </div>
+            </div>
+
+            <div class="video-sponsor-strip" id="theater-sponsor-strip" aria-label="PR：HisatorNotebook">
+              <img
+                src="./assets/images/hisator-logo.webp"
+                width="32"
+                height="32"
+                alt="HisatorNotebook アプリアイコン"
+                loading="lazy"
+                decoding="async"
+              />
+              <div class="video-sponsor-copy">
+                <span class="video-sponsor-label">PR · HisatorNotebook</span>
+                <span class="video-sponsor-text">美術史の系譜や鑑賞記録をマインドマップで整理</span>
+              </div>
+              <a
+                class="video-sponsor-link"
+                href="https://hisator-notebook.com/"
+                target="_blank"
+                rel="sponsored noopener noreferrer"
+              >
+                公式サイト ↗
+              </a>
+            </div>
+          </div>
+
+          <aside class="theater-queue-panel" aria-label="再生リスト">
+            <div class="theater-queue-head">
+              <h3 class="theater-queue-title">上映プログラム</h3>
+              <span class="theater-queue-count" id="theater-queue-count">109 本</span>
+            </div>
+            <div class="theater-queue-list" id="theater-queue-list"></div>
+          </aside>
+        </div>
+
+        <div class="theater-catalog-bar">
+          <div class="theater-filter-tabs" id="theater-filter-tabs" role="tablist" aria-label="動画カテゴリフィルタ">
+            <button type="button" class="era-tab is-active" data-vcat="all">すべて (<span data-vcount="all">109</span>)</button>
+            <button type="button" class="era-tab" data-vcat="overview">総集編 (<span data-vcount="overview">1</span>)</button>
+            <button type="button" class="era-tab" data-vcat="era">時代ガイド (<span data-vcount="era">7</span>)</button>
+            <button type="button" class="era-tab" data-vcat="artist">芸術家 (<span data-vcount="artist">32</span>)</button>
+            <button type="button" class="era-tab" data-vcat="artwork">作品解説 (<span data-vcount="artwork">69</span>)</button>
+          </div>
+          <div class="search-box theater-search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <label class="sr-only" for="theater-search-input">動画を検索</label>
+            <input
+              type="search"
+              id="theater-search-input"
+              class="search-input"
+              placeholder="動画タイトル・芸術家・時代で検索"
+            />
+          </div>
+        </div>
+
+        <div class="theater-grid" id="theater-grid" aria-live="polite"></div>
+        <div class="theater-more-row" id="theater-more-row" hidden>
+          <button type="button" class="btn btn-secondary" id="theater-show-more-btn">さらに表示</button>
+          <button type="button" class="btn btn-secondary" id="theater-show-all-btn">すべて表示</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
          West x Japan Art History Timeline
          =================================================================== -->
-    <section class="section-block is-tinted" id="timeline" aria-labelledby="timeline-heading">
+    <section class="section-block" id="timeline" aria-labelledby="timeline-heading">
       <div class="container">
         <div class="section-header">
           <div>
             <p class="section-kicker">Chronology · East &amp; West</p>
             <h2 class="section-title" id="timeline-heading">西洋 × 日本 美術史タイムライン（1400年〜現代）</h2>
             <p class="section-desc">
-              ルネサンスの遠近法革命、江戸の琳派・浮世絵、印象派やゴッホに衝撃を与えたジャポニスム、20世紀の抽象・現代アートまで。芸術家名をクリックすると展示室が開く
+              ルネサンスの遠近法革命、江戸の琳派・浮世絵、印象派やゴッホに衝撃を与えたジャポニスム、20世紀の抽象・現代アートまで。各時代の解説動画と芸術家展示室を開ける
             </p>
           </div>
         </div>
@@ -282,7 +408,7 @@
     <!-- ===================================================================
          Art Connoisseur Quiz
          =================================================================== -->
-    <section class="section-block" id="quiz" aria-labelledby="quiz-heading">
+    <section class="section-block is-tinted" id="quiz" aria-labelledby="quiz-heading">
       <div class="container">
         <div class="section-header">
           <div>
@@ -300,7 +426,7 @@
     <!-- ===================================================================
          Copyright & Public Domain Policy
          =================================================================== -->
-    <section class="section-block is-tinted" id="copyright-policy" aria-labelledby="policy-heading">
+    <section class="section-block" id="copyright-policy" aria-labelledby="policy-heading">
       <div class="container">
         <div class="section-header">
           <div>
@@ -412,6 +538,7 @@
         </div>
         <div class="footer-links">
           <a href="#gallery">芸術家一覧</a>
+          <a href="#theater">鑑賞シアター</a>
           <a href="#timeline">美術史年表</a>
           <a href="#quiz">名画クイズ</a>
           <a href="#copyright-policy">著作権方針</a>
@@ -449,6 +576,66 @@
   </div>
 
   <!-- ===================================================================
+       Cinema Video Player Modal
+       =================================================================== -->
+  <div
+    class="modal-backdrop video-modal-backdrop"
+    id="video-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="video-modal-title"
+    hidden
+  >
+    <div class="modal-dialog video-modal-dialog">
+      <div class="modal-header video-modal-header">
+        <div>
+          <p class="modal-kicker" id="video-modal-kicker"></p>
+          <h2 class="modal-title" id="video-modal-title">鑑賞動画</h2>
+          <p class="modal-subtitle" id="video-modal-sub"></p>
+        </div>
+        <button type="button" class="icon-btn" id="video-modal-close-btn" aria-label="動画プレイヤーを閉じる">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="video-modal-body">
+        <div class="video-modal-stage">
+          <video id="video-modal-player" class="video-modal-el" controls playsinline preload="auto"></video>
+        </div>
+        <div class="video-modal-footer-bar">
+          <div class="video-modal-nav">
+            <button type="button" class="btn btn-secondary theater-nav-btn" id="video-modal-prev-btn">← 前の動画</button>
+            <button type="button" class="btn btn-secondary theater-nav-btn" id="video-modal-next-btn">次の動画 →</button>
+            <button type="button" class="btn btn-primary theater-nav-btn" id="video-modal-artist-btn" hidden>展示室を見る</button>
+          </div>
+          <span class="video-modal-counter" id="video-modal-counter">1 / 109</span>
+        </div>
+        <div class="video-sponsor-strip is-compact" aria-label="PR：HisatorNotebook">
+          <img
+            src="./assets/images/hisator-logo.webp"
+            width="28"
+            height="28"
+            alt="HisatorNotebook アプリアイコン"
+            loading="lazy"
+            decoding="async"
+          />
+          <div class="video-sponsor-copy">
+            <span class="video-sponsor-label">PR · HisatorNotebook</span>
+            <span class="video-sponsor-text">美術史の系譜や鑑賞記録をマインドマップで整理</span>
+          </div>
+          <a
+            class="video-sponsor-link"
+            href="https://hisator-notebook.com/"
+            target="_blank"
+            rel="sponsored noopener noreferrer"
+          >
+            公式サイト ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
        Fullscreen Artwork Lightbox
        =================================================================== -->
   <div
@@ -462,6 +649,7 @@
     <div class="lightbox-toolbar">
       <div class="lightbox-title" id="lightbox-title">作品名</div>
       <div class="lightbox-actions">
+        <button type="button" class="lightbox-btn is-accent" id="lightbox-video-btn">▶ 鑑賞動画</button>
         <button type="button" class="lightbox-btn" id="lightbox-prev-btn">← 前の作品</button>
         <button type="button" class="lightbox-btn" id="lightbox-next-btn">次の作品 →</button>
         <button type="button" class="lightbox-btn" id="lightbox-zoom-btn">拡大 / 等倍</button>
@@ -475,6 +663,7 @@
   </div>
 
   <script src="./js/artists-data.js"></script>
+  <script src="./js/videos-data.js"></script>
   <script src="./js/app.js"></script>
   <script src="./js/visitor-counter.js"></script>
 </body>

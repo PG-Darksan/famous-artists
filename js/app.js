@@ -6,6 +6,7 @@
 
   const DATA = window.FAMOUS_ARTISTS_DATA || [];
   const TIMELINE_ERAS = window.ART_HISTORY_TIMELINE || [];
+  const VIDEOS = window.FAMOUS_ARTISTS_VIDEOS || [];
   const ERA_CATEGORIES = [
     { id: 'all', label: 'すべての時代' },
     { id: 'ルネサンス', label: 'ルネサンス' },
@@ -27,6 +28,7 @@
     sort: 'chronological',
     view: 'artists', // 'artists' | 'works'
     showcaseIndex: 0,
+    showcaseItems: [],
     showcaseTimer: null,
     lightboxItems: [],
     lightboxIndex: 0,
@@ -34,6 +36,12 @@
     quizIndex: 0,
     quizScore: 0,
     quizAnswered: false,
+    theaterCategory: 'all',
+    theaterQuery: '',
+    theaterVisibleCount: 12,
+    theaterCurrentId: VIDEOS.length ? VIDEOS[0].id : null,
+    videoModalQueue: [],
+    videoModalIndex: 0,
   };
 
   function escapeHtml(str) {
@@ -47,6 +55,44 @@
 
   function getArtistById(id) {
     return DATA.find((a) => a.id === id) || null;
+  }
+
+  function getVideoById(id) {
+    return VIDEOS.find((v) => v.id === id) || null;
+  }
+
+  function getArtistVideo(artistId) {
+    return getVideoById(`artist-${artistId}`);
+  }
+
+  function getWorkVideo(workId) {
+    return getVideoById(`work-${workId}`);
+  }
+
+  function getEraVideo(eraIndex) {
+    const num = String(eraIndex + 1).padStart(2, '0');
+    return getVideoById(`era-${num}`);
+  }
+
+  function getArtistVideoCount(artistId) {
+    return VIDEOS.filter((v) => v.artistId === artistId).length;
+  }
+
+  function formatDuration(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${String(r).padStart(2, '0')}`;
+  }
+
+  function pauseAllVideos(exceptEl) {
+    document.querySelectorAll('video').forEach((v) => {
+      if (v !== exceptEl && !v.paused) {
+        try {
+          v.pause();
+        } catch (_) {}
+      }
+    });
   }
 
   function getAllVisualWorks() {
@@ -123,9 +169,11 @@
     const elA = document.getElementById('stat-artists-count');
     const elW = document.getElementById('stat-works-count');
     const elP = document.getElementById('stat-pd-works-count');
+    const elV = document.getElementById('stat-videos-count');
     if (elA) elA.textContent = String(totalArtists);
     if (elW) elW.textContent = String(totalWorks);
     if (elP) elP.textContent = String(pdWorks);
+    if (elV && VIDEOS.length) elV.textContent = String(VIDEOS.length);
   }
 
   function initHeroShowcase() {
@@ -144,6 +192,7 @@
       .filter(Boolean);
 
     if (!showcase.length) return;
+    state.showcaseItems = showcase;
 
     const imgEl = document.getElementById('hero-showcase-img');
     const titleEl = document.getElementById('hero-showcase-title');
@@ -152,6 +201,8 @@
     const openBtn = document.getElementById('hero-showcase-open');
     const prevBtn = document.getElementById('hero-prev-btn');
     const nextBtn = document.getElementById('hero-next-btn');
+    const videoBtn = document.getElementById('hero-showcase-video-btn');
+    const overviewBtn = document.getElementById('hero-play-overview-btn');
 
     function renderSlide(idx) {
       state.showcaseIndex = (idx + showcase.length) % showcase.length;
@@ -209,6 +260,24 @@
     if (openBtn) {
       openBtn.addEventListener('click', () => {
         openLightbox(showcase, state.showcaseIndex);
+      });
+    }
+    if (videoBtn) {
+      videoBtn.addEventListener('click', () => {
+        const item = showcase[state.showcaseIndex];
+        if (!item) return;
+        const vid = getWorkVideo(item.id);
+        if (vid) {
+          const showcaseQueue = showcase.map((w) => getWorkVideo(w.id)).filter(Boolean);
+          openVideoModal(vid.id, showcaseQueue);
+        }
+      });
+    }
+    if (overviewBtn) {
+      overviewBtn.addEventListener('click', () => {
+        if (VIDEOS.length) {
+          openVideoModal('overview-atlas', VIDEOS);
+        }
       });
     }
 
@@ -276,6 +345,7 @@
         .map((artist) => {
           const works = artist.artworks || [];
           const primaryWork = works[0];
+          const videoCount = getArtistVideoCount(artist.id);
           const years = artist.deathYear
             ? `${artist.birthYear}–${artist.deathYear}`
             : `${artist.birthYear}–`;
@@ -291,6 +361,7 @@
                 decoding="async"
               />
               <span class="license-badge is-pd">作品画像あり · PD/CC</span>
+              ${videoCount ? `<span class="card-video-pill">▶ 動画 ${videoCount}本</span>` : ''}
               <span class="artwork-count-pill">${works.length} 作品</span>
             `;
           } else {
@@ -306,6 +377,7 @@
                 </div>
               </div>
               <span class="license-badge is-cr">© 保護中 · 公式リンク</span>
+              ${videoCount ? `<span class="card-video-pill">▶ 動画 ${videoCount}本</span>` : ''}
               <span class="artwork-count-pill">${works.length} 作品解説</span>
             `;
           }
@@ -349,7 +421,7 @@
       });
 
       if (summaryEl) {
-        summaryEl.innerHTML = `表示中: <strong>${works.length}</strong> 点のパブリックドメイン／CC名画（クリックで拡大鑑賞）`;
+        summaryEl.innerHTML = `表示中: <strong>${works.length}</strong> 点のパブリックドメイン／CC名画（拡大鑑賞・解説動画対応）`;
       }
 
       if (!works.length) {
@@ -368,7 +440,9 @@
 
       container.innerHTML = `<div class="works-wall">${works
         .map(
-          (w, idx) => `
+          (w, idx) => {
+            const wVid = getWorkVideo(w.id);
+            return `
           <article class="wall-item">
             <button type="button" class="wall-img-btn" data-wall-index="${idx}" aria-label="${escapeHtml(w.titleJa)}を拡大鑑賞">
               <img src="${escapeHtml(w.image)}" alt="${escapeHtml(w.artistNameJa)}《${escapeHtml(w.titleJa)}》" loading="lazy" decoding="async" />
@@ -378,11 +452,15 @@
               <p class="wall-meta">${escapeHtml(w.artistNameJa)}（${escapeHtml(w.year)}）· ${escapeHtml(w.museum)}</p>
               <div class="wall-actions">
                 <span>${escapeHtml(w.license || 'Public Domain')}</span>
-                <button type="button" class="text-link-btn" data-artist-id="${escapeHtml(w.artistId)}">展示室を見る</button>
+                <div class="wall-action-group">
+                  ${wVid ? `<button type="button" class="wall-video-btn" data-play-video="${escapeHtml(wVid.id)}">▶ 動画</button>` : ''}
+                  <button type="button" class="text-link-btn" data-artist-id="${escapeHtml(w.artistId)}">展示室を見る</button>
+                </div>
               </div>
             </div>
           </article>
-        `
+        `;
+          }
         )
         .join('')}</div>`;
 
@@ -420,7 +498,7 @@
     if (lSel) lSel.value = 'all';
     if (sortSel) sortSel.value = 'chronological';
 
-    document.querySelectorAll('.era-tab').forEach((t) => {
+    document.querySelectorAll('#era-tabs .era-tab').forEach((t) => {
       t.classList.toggle('is-active', t.dataset.era === 'all');
     });
     renderGallery();
@@ -484,6 +562,13 @@
     const galleryContainer = document.getElementById('gallery-container');
     if (galleryContainer) {
       galleryContainer.addEventListener('click', (e) => {
+        const playBtn = e.target.closest('[data-play-video]');
+        if (playBtn) {
+          e.stopPropagation();
+          const workQueue = VIDEOS.filter((v) => v.category === 'artwork');
+          openVideoModal(playBtn.dataset.playVideo, workQueue);
+          return;
+        }
         const trigger = e.target.closest('[data-artist-id]');
         if (trigger) {
           openArtistModal(trigger.dataset.artistId);
@@ -515,6 +600,11 @@
     if (subEl) subEl.textContent = `${artist.nameEn} (${years})`;
 
     const works = artist.artworks || [];
+    const artistVideo = getArtistVideo(artist.id);
+    const artistVideoQueue = [
+      artistVideo,
+      ...works.map((w) => getWorkVideo(w.id)),
+    ].filter(Boolean);
     let worksHtml = '';
 
     if (artist.isPublicDomain) {
@@ -522,6 +612,7 @@
         .map((w, idx) => {
           const licText = w.license || 'Public Domain';
           const photoCredit = w.photoCredit ? ` · 撮影/提供: ${escapeHtml(w.photoCredit)}` : '';
+          const wVid = getWorkVideo(w.id);
           return `
             <article class="artwork-exhibit">
               <div class="artwork-exhibit-frame" data-modal-work-idx="${idx}" role="button" tabindex="0" aria-label="${escapeHtml(w.titleJa)}を全画面拡大鑑賞">
@@ -536,6 +627,15 @@
                   <strong>所蔵:</strong> ${escapeHtml(w.museum)}
                 </p>
                 <p class="artwork-highlight">${escapeHtml(w.highlight)}</p>
+                ${
+                  wVid
+                    ? `<div class="modal-work-actions">
+                        <button type="button" class="work-play-video-btn" data-modal-video-id="${escapeHtml(wVid.id)}">
+                          ▶ 鑑賞動画を再生（${formatDuration(wVid.durationSec)}）
+                        </button>
+                      </div>`
+                    : ''
+                }
                 <div class="artwork-credit">
                   <span>ライセンス: <strong>${escapeHtml(licText)}</strong>${photoCredit}</span>
                   ${
@@ -553,11 +653,12 @@
       const palette = artist.palette || ['#2c3e50', '#9a3828', '#c8a267', '#1c1917'];
       worksHtml = `
         <div class="cr-notice-box">
-          <strong>著作権保護に関するご案内：</strong>${escapeHtml(artist.copyrightNote || 'この芸術家の作品は著作権保護期間中のため、作品画像の複製・掲載は行っていない。以下の代表作解説と公式美術館・財団ページから作品を鑑賞できる。')}
+          <strong>著作権保護に関するご案内：</strong>${escapeHtml(artist.copyrightNote || 'この芸術家の作品は著作権保護期間中のため、作品画像の複製・掲載は行っていない。以下の代表作解説・色彩解説動画と公式美術館・財団ページから作品を鑑賞できる。')}
         </div>
         <div class="modal-artworks-list">${works
-          .map(
-            (w) => `
+          .map((w) => {
+            const wVid = getWorkVideo(w.id);
+            return `
             <article class="cr-work-card">
               <div class="cr-palette-bar" aria-hidden="true">
                 ${(w.palette || palette).map((c) => `<span style="background:${escapeHtml(c)}"></span>`).join('')}
@@ -568,17 +669,51 @@
                 <strong>制作年:</strong> ${escapeHtml(w.year)} ｜ <strong>技法:</strong> ${escapeHtml(w.medium)} ｜ <strong>所蔵:</strong> ${escapeHtml(w.museum)}
               </p>
               <p class="artwork-highlight">${escapeHtml(w.highlight)}</p>
-              ${
-                w.officialUrl
-                  ? `<a class="btn btn-secondary" href="${escapeHtml(w.officialUrl)}" target="_blank" rel="noopener noreferrer" style="padding:8px 14px;font-size:13px;">公式美術館・財団で作品を鑑賞する ↗</a>`
-                  : ''
-              }
+              <div class="modal-work-actions">
+                ${
+                  wVid
+                    ? `<button type="button" class="work-play-video-btn" data-modal-video-id="${escapeHtml(wVid.id)}">
+                        ▶ 色彩・解説動画を再生（${formatDuration(wVid.durationSec)}）
+                      </button>`
+                    : ''
+                }
+                ${
+                  w.officialUrl
+                    ? `<a class="btn btn-secondary" href="${escapeHtml(w.officialUrl)}" target="_blank" rel="noopener noreferrer" style="padding:7px 14px;font-size:12.5px;">公式美術館・財団で作品を鑑賞する ↗</a>`
+                    : ''
+                }
+              </div>
             </article>
-          `
-          )
+          `;
+          })
           .join('')}</div>
       `;
     }
+
+    const artistVideoHtml = artistVideo
+      ? `
+        <section class="modal-video-feature" aria-label="${escapeHtml(artist.nameJa)} 特集動画">
+          <div class="modal-video-feature-head">
+            <div class="modal-video-feature-title">
+              <span>▶ ${escapeHtml(artist.nameJa)} 特集動画</span>
+              <span class="modal-video-duration">${formatDuration(artistVideo.durationSec)}</span>
+            </div>
+            <button type="button" class="text-link-btn" data-modal-video-id="${escapeHtml(artistVideo.id)}" style="font-size:12.5px;">シアターで拡大再生</button>
+          </div>
+          <div class="modal-video-stage">
+            <video
+              id="modal-artist-video"
+              controls
+              playsinline
+              preload="none"
+              poster="${escapeHtml(artistVideo.poster)}"
+            >
+              <source src="${escapeHtml(artistVideo.src)}" type="video/mp4" />
+            </video>
+          </div>
+        </section>
+      `
+      : '';
 
     const relatedHtml = (artist.related || [])
       .map((rid) => getArtistById(rid))
@@ -605,10 +740,12 @@
           <span class="meta-box-val">${escapeHtml(artist.era)}</span>
         </div>
         <div class="meta-box">
-          <span class="meta-box-label">著作権区分</span>
-          <span class="meta-box-val">${artist.isPublicDomain ? 'パブリックドメイン確認済' : '保護期間中（公式リンク）'}</span>
+          <span class="meta-box-label">収録動画</span>
+          <span class="meta-box-val">${artistVideoQueue.length} 本（特集＋全作品解説）</span>
         </div>
       </div>
+
+      ${artistVideoHtml}
 
       <h3 class="modal-section-title">生涯と芸術史上の意義</h3>
       <p class="modal-bio">${escapeHtml(artist.biography)}</p>
@@ -627,6 +764,19 @@
           : ''
       }
     `;
+
+    // Pause other videos when inline artist video plays
+    const inlineVid = document.getElementById('modal-artist-video');
+    if (inlineVid) {
+      inlineVid.addEventListener('play', () => pauseAllVideos(inlineVid));
+    }
+
+    // Bind video modal triggers inside artist modal
+    bodyEl.querySelectorAll('[data-modal-video-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openVideoModal(btn.dataset.modalVideoId, artistVideoQueue);
+      });
+    });
 
     // Bind lightbox open for PD works inside modal
     if (artist.isPublicDomain) {
@@ -652,6 +802,7 @@
     // Bind related artist jump
     bodyEl.querySelectorAll('[data-open-artist]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        pauseAllVideos(null);
         openArtistModal(btn.dataset.openArtist);
         bodyEl.scrollTop = 0;
       });
@@ -668,12 +819,19 @@
   function closeArtistModal() {
     const backdrop = document.getElementById('artist-modal');
     if (!backdrop || backdrop.hidden) return;
+    const inlineVid = document.getElementById('modal-artist-video');
+    if (inlineVid && !inlineVid.paused) {
+      try {
+        inlineVid.pause();
+      } catch (_) {}
+    }
     backdrop.classList.remove('is-open');
     setTimeout(() => {
       backdrop.hidden = true;
     }, 220);
     const lb = document.getElementById('artwork-lightbox');
-    if (!lb || lb.hidden) {
+    const vm = document.getElementById('video-modal');
+    if ((!lb || lb.hidden) && (!vm || vm.hidden)) {
       document.body.style.overflow = '';
     }
     try {
@@ -703,6 +861,7 @@
     const titleEl = document.getElementById('lightbox-title');
     const imgEl = document.getElementById('lightbox-img');
     const capEl = document.getElementById('lightbox-caption');
+    const vidBtn = document.getElementById('lightbox-video-btn');
 
     if (titleEl) {
       titleEl.textContent = `《${item.titleJa}》 — ${item.artistNameJa}（${state.lightboxIndex + 1} / ${state.lightboxItems.length}）`;
@@ -711,6 +870,9 @@
       imgEl.classList.remove('is-zoomed');
       imgEl.src = item.image;
       imgEl.alt = `${item.artistNameJa}《${item.titleJa}》`;
+    }
+    if (vidBtn) {
+      vidBtn.hidden = !getWorkVideo(item.id);
     }
     if (capEl) {
       const credit = item.photoCredit ? ` · 撮影/提供: ${escapeHtml(item.photoCredit)}` : '';
@@ -745,7 +907,8 @@
       lb.hidden = true;
     }, 180);
     const modal = document.getElementById('artist-modal');
-    if (!modal || modal.hidden) {
+    const vm = document.getElementById('video-modal');
+    if ((!modal || modal.hidden) && (!vm || vm.hidden)) {
       document.body.style.overflow = '';
     }
   }
@@ -757,6 +920,7 @@
     const prevBtn = document.getElementById('lightbox-prev-btn');
     const nextBtn = document.getElementById('lightbox-next-btn');
     const zoomBtn = document.getElementById('lightbox-zoom-btn');
+    const vidBtn = document.getElementById('lightbox-video-btn');
 
     function step(delta) {
       if (!state.lightboxItems.length) return;
@@ -773,8 +937,24 @@
     if (nextBtn) nextBtn.addEventListener('click', () => step(1));
     if (zoomBtn) zoomBtn.addEventListener('click', toggleZoom);
     if (imgEl) imgEl.addEventListener('click', toggleZoom);
+    if (vidBtn) {
+      vidBtn.addEventListener('click', () => {
+        const item = state.lightboxItems[state.lightboxIndex];
+        if (!item) return;
+        const vid = getWorkVideo(item.id);
+        if (vid) {
+          const lbQueue = state.lightboxItems.map((w) => getWorkVideo(w.id)).filter(Boolean);
+          openVideoModal(vid.id, lbQueue);
+        }
+      });
+    }
 
     document.addEventListener('keydown', (e) => {
+      const vm = document.getElementById('video-modal');
+      if (vm && !vm.hidden) {
+        if (e.key === 'Escape') closeVideoModal();
+        return;
+      }
       if (lb && !lb.hidden) {
         if (e.key === 'Escape') closeLightbox();
         else if (e.key === 'ArrowLeft') step(-1);
@@ -795,7 +975,10 @@
     const container = document.getElementById('timeline-container');
     if (!container) return;
 
-    container.innerHTML = TIMELINE_ERAS.map((era) => {
+    const eraVideos = VIDEOS.filter((v) => v.category === 'era');
+
+    container.innerHTML = TIMELINE_ERAS.map((era, idx) => {
+      const eraVid = getEraVideo(idx);
       const chips = (era.artistIds || [])
         .map((id) => getArtistById(id))
         .filter(Boolean)
@@ -809,12 +992,27 @@
           <div class="timeline-span">${escapeHtml(era.span)}</div>
           <h3 class="timeline-era-title">${escapeHtml(era.title)}</h3>
           <p class="timeline-era-desc">${escapeHtml(era.desc)}</p>
+          ${
+            eraVid
+              ? `<div class="timeline-video-row">
+                  <button type="button" class="timeline-video-btn" data-era-video="${escapeHtml(eraVid.id)}">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                    この時代の解説動画を再生（${formatDuration(eraVid.durationSec)}）
+                  </button>
+                </div>`
+              : ''
+          }
           <div class="timeline-artists">${chips}</div>
         </article>
       `;
     }).join('');
 
     container.addEventListener('click', (e) => {
+      const vidBtn = e.target.closest('[data-era-video]');
+      if (vidBtn) {
+        openVideoModal(vidBtn.dataset.eraVideo, eraVideos);
+        return;
+      }
       const btn = e.target.closest('[data-artist-id]');
       if (btn) openArtistModal(btn.dataset.artistId);
     });
@@ -954,10 +1152,22 @@
               ${escapeHtml(q.work.artistNameJa)}《${escapeHtml(q.work.titleJa)}》（${escapeHtml(q.work.year)} / ${escapeHtml(q.work.museum)}）— ${escapeHtml(q.work.highlight)}
             </div>
             <div class="quiz-next-row">
+              ${
+                getWorkVideo(q.work.id)
+                  ? `<button type="button" class="btn btn-secondary" id="quiz-play-video-btn" style="padding:8px 14px;font-size:13px;">▶ この作品の動画を見る</button>`
+                  : ''
+              }
               <button type="button" class="btn btn-secondary" id="quiz-open-artist-btn" style="padding:8px 14px;font-size:13px;">この芸術家の展示室を見る</button>
               <button type="button" class="btn btn-primary" id="quiz-next-btn" style="padding:8px 18px;font-size:13.5px;">${state.quizIndex + 1 === state.quizQuestions.length ? '結果を見る' : '次の問題へ →'}</button>
             </div>
           `;
+          const playBtn = document.getElementById('quiz-play-video-btn');
+          if (playBtn) {
+            playBtn.addEventListener('click', () => {
+              const vid = getWorkVideo(q.work.id);
+              if (vid) openVideoModal(vid.id, VIDEOS.filter((v) => v.category === 'artwork'));
+            });
+          }
           const openBtn = document.getElementById('quiz-open-artist-btn');
           if (openBtn) openBtn.addEventListener('click', () => openArtistModal(q.work.artistId));
           const nextBtn = document.getElementById('quiz-next-btn');
@@ -982,6 +1192,394 @@
   }
 
   /* ========================================================================
+     Museum Video Theater (#theater)
+     ======================================================================== */
+  function getFilteredTheaterVideos() {
+    const q = state.theaterQuery.trim().toLowerCase();
+    return VIDEOS.filter((v) => {
+      if (state.theaterCategory !== 'all' && v.category !== state.theaterCategory) return false;
+      if (q) {
+        const hay = `${v.title} ${v.subtitle} ${v.categoryLabel} ${v.eraGroup || ''} ${v.span || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function loadTheaterVideo(videoId, shouldPlay) {
+    const vid = getVideoById(videoId) || VIDEOS[0];
+    if (!vid) return;
+    state.theaterCurrentId = vid.id;
+
+    const videoEl = document.getElementById('theater-video');
+    const srcEl = document.getElementById('theater-video-src');
+    const catEl = document.getElementById('theater-now-category');
+    const durEl = document.getElementById('theater-now-duration');
+    const titleEl = document.getElementById('theater-now-title');
+    const subEl = document.getElementById('theater-now-sub');
+    const openArtistBtn = document.getElementById('theater-open-artist-btn');
+
+    if (catEl) catEl.textContent = vid.categoryLabel || '鑑賞動画';
+    if (durEl) durEl.textContent = formatDuration(vid.durationSec);
+    if (titleEl) titleEl.textContent = vid.title;
+    if (subEl) subEl.textContent = vid.subtitle;
+    if (openArtistBtn) {
+      if (vid.artistId) {
+        openArtistBtn.hidden = false;
+        openArtistBtn.dataset.artistId = vid.artistId;
+      } else {
+        openArtistBtn.hidden = true;
+        delete openArtistBtn.dataset.artistId;
+      }
+    }
+
+    if (videoEl) {
+      if (shouldPlay) pauseAllVideos(videoEl);
+      videoEl.poster = vid.poster || '';
+      if (srcEl) {
+        srcEl.src = vid.src;
+      } else {
+        videoEl.src = vid.src;
+      }
+      videoEl.load();
+      if (shouldPlay) {
+        const p = videoEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    }
+
+    // Highlight active item in queue & grid
+    document.querySelectorAll('.queue-item').forEach((el) => {
+      el.classList.toggle('is-active', el.dataset.theaterId === vid.id);
+    });
+    document.querySelectorAll('.video-card').forEach((el) => {
+      el.classList.toggle('is-playing', el.dataset.theaterId === vid.id);
+    });
+  }
+
+  function renderTheaterLists() {
+    const list = getFilteredTheaterVideos();
+    const queueListEl = document.getElementById('theater-queue-list');
+    const queueCountEl = document.getElementById('theater-queue-count');
+    const gridEl = document.getElementById('theater-grid');
+    const moreRowEl = document.getElementById('theater-more-row');
+    const showMoreBtn = document.getElementById('theater-show-more-btn');
+    const showAllBtn = document.getElementById('theater-show-all-btn');
+
+    if (queueCountEl) {
+      queueCountEl.textContent = `${list.length} 本`;
+    }
+
+    if (queueListEl) {
+      if (!list.length) {
+        queueListEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--ink-muted);font-size:13px;">一致する動画がありません</div>';
+      } else {
+        const qLimit = Math.max(state.theaterVisibleCount, 12);
+        const qShown = list.slice(0, qLimit);
+        const qRem = list.length - qShown.length;
+        queueListEl.innerHTML =
+          qShown
+            .map(
+              (v) => `
+            <button type="button" class="queue-item${v.id === state.theaterCurrentId ? ' is-active' : ''}" data-theater-id="${escapeHtml(v.id)}">
+              <div class="queue-thumb-wrap">
+                <img src="${escapeHtml(v.poster)}" alt="${escapeHtml(v.title)}" loading="lazy" decoding="async" />
+                <span class="queue-dur">${formatDuration(v.durationSec)}</span>
+              </div>
+              <div class="queue-info">
+                <span class="queue-cat">${escapeHtml(v.categoryLabel)}</span>
+                <span class="queue-title">${escapeHtml(v.title)}</span>
+              </div>
+            </button>
+          `
+            )
+            .join('') +
+          (qRem > 0
+            ? `<button type="button" class="btn btn-secondary" data-queue-expand="1" style="width:100%;margin-top:6px;padding:8px 12px;font-size:12px;">残りのプログラムを表示（+${qRem} 本）</button>`
+            : '');
+      }
+    }
+
+    if (gridEl) {
+      if (!list.length) {
+        gridEl.innerHTML = `
+          <div class="empty-state" style="grid-column:1 / -1;">
+            <p>条件に一致する動画が見つかりませんでした。検索語やカテゴリを変えてお試しください。</p>
+          </div>
+        `;
+      } else {
+        const shown = list.slice(0, state.theaterVisibleCount);
+        gridEl.innerHTML = shown
+          .map(
+            (v) => `
+            <button type="button" class="video-card${v.id === state.theaterCurrentId ? ' is-playing' : ''}" data-theater-id="${escapeHtml(v.id)}">
+              <div class="video-card-thumb">
+                <img src="${escapeHtml(v.poster)}" alt="${escapeHtml(v.title)}" loading="lazy" decoding="async" />
+                <span class="video-card-badge">${escapeHtml(v.categoryLabel)}</span>
+                <span class="video-card-play" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                </span>
+                <span class="video-card-dur">${formatDuration(v.durationSec)}</span>
+              </div>
+              <div class="video-card-body">
+                <h4 class="video-card-title">${escapeHtml(v.title)}</h4>
+                <p class="video-card-sub">${escapeHtml(v.subtitle)}</p>
+              </div>
+            </button>
+          `
+          )
+          .join('');
+      }
+    }
+
+    if (moreRowEl) {
+      const remaining = list.length - state.theaterVisibleCount;
+      if (remaining > 0) {
+        moreRowEl.hidden = false;
+        if (showMoreBtn) showMoreBtn.textContent = `さらに表示（残り ${remaining} 本）`;
+        if (showAllBtn) showAllBtn.textContent = `全 ${list.length} 本をすべて表示`;
+      } else {
+        moreRowEl.hidden = true;
+      }
+    }
+  }
+
+  function initTheater() {
+    if (!VIDEOS.length) return;
+
+    // Populate category counts
+    const counts = {
+      all: VIDEOS.length,
+      overview: VIDEOS.filter((v) => v.category === 'overview').length,
+      era: VIDEOS.filter((v) => v.category === 'era').length,
+      artist: VIDEOS.filter((v) => v.category === 'artist').length,
+      artwork: VIDEOS.filter((v) => v.category === 'artwork').length,
+    };
+    document.querySelectorAll('[data-vcount]').forEach((el) => {
+      const k = el.dataset.vcount;
+      if (counts[k] != null) el.textContent = String(counts[k]);
+    });
+
+    const videoEl = document.getElementById('theater-video');
+    const autoplayEl = document.getElementById('theater-autoplay-next');
+    const prevBtn = document.getElementById('theater-prev-btn');
+    const nextBtn = document.getElementById('theater-next-btn');
+    const openArtistBtn = document.getElementById('theater-open-artist-btn');
+    const tabsEl = document.getElementById('theater-filter-tabs');
+    const searchEl = document.getElementById('theater-search-input');
+    const queueListEl = document.getElementById('theater-queue-list');
+    const gridEl = document.getElementById('theater-grid');
+    const showMoreBtn = document.getElementById('theater-show-more-btn');
+    const showAllBtn = document.getElementById('theater-show-all-btn');
+
+    function stepTheater(delta, shouldPlay) {
+      const list = getFilteredTheaterVideos();
+      const pool = list.length ? list : VIDEOS;
+      const curIdx = pool.findIndex((v) => v.id === state.theaterCurrentId);
+      const nextIdx = curIdx === -1 ? 0 : (curIdx + delta + pool.length) % pool.length;
+      loadTheaterVideo(pool[nextIdx].id, shouldPlay);
+    }
+
+    if (videoEl) {
+      videoEl.addEventListener('play', () => pauseAllVideos(videoEl));
+      videoEl.addEventListener('ended', () => {
+        if (autoplayEl && autoplayEl.checked) {
+          stepTheater(1, true);
+        }
+      });
+    }
+
+    if (prevBtn) prevBtn.addEventListener('click', () => stepTheater(-1, true));
+    if (nextBtn) nextBtn.addEventListener('click', () => stepTheater(1, true));
+    if (openArtistBtn) {
+      openArtistBtn.addEventListener('click', () => {
+        if (openArtistBtn.dataset.artistId) {
+          pauseAllVideos(null);
+          openArtistModal(openArtistBtn.dataset.artistId);
+        }
+      });
+    }
+
+    if (tabsEl) {
+      tabsEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-vcat]');
+        if (!btn) return;
+        state.theaterCategory = btn.dataset.vcat;
+        state.theaterVisibleCount = 12;
+        tabsEl.querySelectorAll('[data-vcat]').forEach((b) => {
+          b.classList.toggle('is-active', b === btn);
+        });
+        renderTheaterLists();
+      });
+    }
+
+    if (searchEl) {
+      searchEl.addEventListener('input', () => {
+        state.theaterQuery = searchEl.value;
+        state.theaterVisibleCount = 12;
+        renderTheaterLists();
+      });
+    }
+
+    if (queueListEl) {
+      queueListEl.addEventListener('click', (e) => {
+        if (e.target.closest('[data-queue-expand]')) {
+          state.theaterVisibleCount += 24;
+          renderTheaterLists();
+          return;
+        }
+        const btn = e.target.closest('[data-theater-id]');
+        if (btn) loadTheaterVideo(btn.dataset.theaterId, true);
+      });
+    }
+
+    if (gridEl) {
+      gridEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-theater-id]');
+        if (!btn) return;
+        loadTheaterVideo(btn.dataset.theaterId, true);
+        const stage = document.getElementById('theater');
+        if (stage) stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+
+    if (showMoreBtn) {
+      showMoreBtn.addEventListener('click', () => {
+        state.theaterVisibleCount += 24;
+        renderTheaterLists();
+      });
+    }
+    if (showAllBtn) {
+      showAllBtn.addEventListener('click', () => {
+        state.theaterVisibleCount = VIDEOS.length;
+        renderTheaterLists();
+      });
+    }
+
+    loadTheaterVideo(state.theaterCurrentId || VIDEOS[0].id, false);
+    renderTheaterLists();
+  }
+
+  /* ========================================================================
+     Cinema Video Player Modal (#video-modal)
+     ======================================================================== */
+  function renderVideoModal(shouldPlay) {
+    const vid = state.videoModalQueue[state.videoModalIndex];
+    if (!vid) return;
+
+    const kickerEl = document.getElementById('video-modal-kicker');
+    const titleEl = document.getElementById('video-modal-title');
+    const subEl = document.getElementById('video-modal-sub');
+    const playerEl = document.getElementById('video-modal-player');
+    const counterEl = document.getElementById('video-modal-counter');
+    const artistBtn = document.getElementById('video-modal-artist-btn');
+
+    if (kickerEl) kickerEl.textContent = `${vid.categoryLabel} · ${formatDuration(vid.durationSec)}`;
+    if (titleEl) titleEl.textContent = vid.title;
+    if (subEl) subEl.textContent = vid.subtitle;
+    if (counterEl) {
+      counterEl.textContent = `${state.videoModalIndex + 1} / ${state.videoModalQueue.length}`;
+    }
+    if (artistBtn) {
+      if (vid.artistId) {
+        artistBtn.hidden = false;
+        artistBtn.dataset.artistId = vid.artistId;
+      } else {
+        artistBtn.hidden = true;
+        delete artistBtn.dataset.artistId;
+      }
+    }
+
+    if (playerEl) {
+      pauseAllVideos(playerEl);
+      playerEl.poster = vid.poster || '';
+      playerEl.src = vid.src;
+      playerEl.load();
+      if (shouldPlay) {
+        const p = playerEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    }
+  }
+
+  function openVideoModal(videoId, customQueue) {
+    const queue = customQueue && customQueue.length ? customQueue : VIDEOS;
+    if (!queue.length) return;
+    let idx = queue.findIndex((v) => v.id === videoId);
+    let finalQueue = queue;
+    if (idx === -1) {
+      const target = getVideoById(videoId);
+      if (!target) return;
+      finalQueue = VIDEOS;
+      idx = Math.max(0, VIDEOS.findIndex((v) => v.id === videoId));
+    }
+    state.videoModalQueue = finalQueue;
+    state.videoModalIndex = idx;
+
+    const backdrop = document.getElementById('video-modal');
+    if (!backdrop) return;
+    renderVideoModal(true);
+    backdrop.hidden = false;
+    requestAnimationFrame(() => backdrop.classList.add('is-open'));
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeVideoModal() {
+    const backdrop = document.getElementById('video-modal');
+    if (!backdrop || backdrop.hidden) return;
+    const playerEl = document.getElementById('video-modal-player');
+    if (playerEl && !playerEl.paused) {
+      try {
+        playerEl.pause();
+      } catch (_) {}
+    }
+    backdrop.classList.remove('is-open');
+    setTimeout(() => {
+      backdrop.hidden = true;
+    }, 200);
+    const modal = document.getElementById('artist-modal');
+    const lb = document.getElementById('artwork-lightbox');
+    if ((!modal || modal.hidden) && (!lb || lb.hidden)) {
+      document.body.style.overflow = '';
+    }
+  }
+
+  function initVideoModalEvents() {
+    const backdrop = document.getElementById('video-modal');
+    const closeBtn = document.getElementById('video-modal-close-btn');
+    const prevBtn = document.getElementById('video-modal-prev-btn');
+    const nextBtn = document.getElementById('video-modal-next-btn');
+    const artistBtn = document.getElementById('video-modal-artist-btn');
+    const playerEl = document.getElementById('video-modal-player');
+
+    function step(delta) {
+      if (!state.videoModalQueue.length) return;
+      state.videoModalIndex = (state.videoModalIndex + delta + state.videoModalQueue.length) % state.videoModalQueue.length;
+      renderVideoModal(true);
+    }
+
+    if (closeBtn) closeBtn.addEventListener('click', closeVideoModal);
+    if (prevBtn) prevBtn.addEventListener('click', () => step(-1));
+    if (nextBtn) nextBtn.addEventListener('click', () => step(1));
+    if (artistBtn) {
+      artistBtn.addEventListener('click', () => {
+        const aid = artistBtn.dataset.artistId;
+        closeVideoModal();
+        closeLightbox();
+        if (aid) openArtistModal(aid);
+      });
+    }
+    if (playerEl) {
+      playerEl.addEventListener('play', () => pauseAllVideos(playerEl));
+    }
+    if (backdrop) {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) closeVideoModal();
+      });
+    }
+  }
+
+  /* ========================================================================
      Bootstrap
      ======================================================================== */
   function init() {
@@ -990,16 +1588,23 @@
     initHeroShowcase();
     initControls();
     renderGallery();
+    initTheater();
     initTimeline();
     initModalEvents();
+    initVideoModalEvents();
     initLightboxEvents();
     startQuiz();
 
-    // Open artist modal if URL hash specifies one
+    // Open artist or video modal if URL hash specifies one
     if (location.hash && location.hash.startsWith('#artist=')) {
       const id = decodeURIComponent(location.hash.slice('#artist='.length));
       if (getArtistById(id)) {
         openArtistModal(id);
+      }
+    } else if (location.hash && location.hash.startsWith('#video=')) {
+      const id = decodeURIComponent(location.hash.slice('#video='.length));
+      if (getVideoById(id)) {
+        openVideoModal(id, VIDEOS);
       }
     }
   }
